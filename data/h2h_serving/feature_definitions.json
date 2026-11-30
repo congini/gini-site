@@ -1,0 +1,33 @@
+{
+  "metrics": [
+    "pregame_elo",
+    "points_scored_recent",
+    "points_allowed_recent",
+    "points_scored_season",
+    "points_allowed_season",
+    "current_games",
+    "recent_games",
+    "prior_games",
+    "turnover_rate_recent",
+    "turnover_rate_season",
+    "takeaway_rate_recent",
+    "takeaway_rate_season",
+    "turnovers_per_game_recent",
+    "turnovers_per_game_season",
+    "takeaways_per_game_recent",
+    "takeaways_per_game_season",
+    "opponent_pregame_elo_recent",
+    "opponent_pregame_elo_season"
+  ],
+  "methodology": "Identical approved seven-week/3.5-half-life/3-prior-game core; weekly frozen Elo",
+  "opponent_metric": "Past opponents only, using Elo available before those games",
+  "cutoff": "Earlier week and at least two calendar days before weekly cutoff",
+  "excluded": [
+    "EPA",
+    "success",
+    "Gini",
+    "roster or injury adjustments",
+    "rest",
+    "market lines"
+  ]
+}

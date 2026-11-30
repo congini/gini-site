@@ -312,7 +312,7 @@ def _base_status(attempt_time, season, previous_status, reason):
     }
 
 
-def refresh_current_season(season=None, force=False, refresh_live_context=True):
+def refresh_current_season(season=None, force=False, refresh_live_context=True, *, publish_h2h=False):
     season = int(season or determine_active_nfl_season(now_et()))
     attempt_time = now_et()
     previous_status = read_live_source_refresh_status()
@@ -425,6 +425,15 @@ def refresh_current_season(season=None, force=False, refresh_live_context=True):
         )
         LIVE_SOURCE_REFRESH_LOG_PATH.write_text(success_time.isoformat(), encoding="utf-8")
         _atomic_write_json(LIVE_SOURCE_REFRESH_STATUS_PATH, status)
+        if publish_h2h:
+            try:
+                from h2h_profile_refresh import publish_profiles
+
+                print("Head-to-Head profile refresh:", publish_profiles(pbp, schedule, season))
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                # The authoritative season refresh already succeeded. Keep its
+                # outputs publishable and retain the last serving release.
+                print(f"::warning title=Head-to-Head profiles retained::{exc}")
         return True, status["message"], status
     except Exception as exc:
         status["ok"] = False
