@@ -24,6 +24,10 @@ jobs:
         if: github.event_name == 'schedule'
         shell: bash
         run: |
+          if [[ $(TZ=America/New_York date +%u) != 2 ]]; then
+            echo "Delayed Tuesday run; the Tuesday cutoff has already passed."
+            exit 0
+          fi
           target_epoch=$(TZ=America/New_York date -d "$(TZ=America/New_York date +%F) 06:00:00" +%s)
           now_epoch=$(date +%s)
           wait_seconds=$((target_epoch - now_epoch))
