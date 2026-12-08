@@ -68,6 +68,7 @@ from live_leaderboard_history import (
     week_label,
 )
 from live_leaderboard_weekly import calculate_weekly_rank_movement, previous_finalized_week_snapshot
+from live_leaderboard_recovery import movement_with_reconstruction
 from live_leaderboard_replay import prepare_replay_inputs
 from season_utils import (
     comparable_ranked_populations,
@@ -2951,7 +2952,8 @@ def weekly_movement_html(row):
     direction = "up" if change > 0 else "down" if change < 0 else "flat"
     previous = week_label(row.get("weekly_comparison_key", ""))
     unit = "place" if abs(change) == 1 else "places"
-    label = f"Moved {direction} {abs(int(change))} {unit} from finalized {previous}" if change else f"Unchanged from finalized {previous}"
+    source = "reconstructed" if row.get("weekly_comparison_reconstructed", False) else "finalized"
+    label = f"Moved {direction} {abs(int(change))} {unit} from {source} {previous}" if change else f"Unchanged from {source} {previous}"
     content = f'{movement_arrow_svg(direction, "weekly-movement-icon")}<span>{abs(int(change))}</span>' if change else "<span>—</span>"
     return f'<div class="status-pill weekly-movement weekly-{direction}" title="{escape(label)}" aria-label="{escape(label)}">{content}</div>'
 
@@ -4112,15 +4114,17 @@ else:
     displayed_period = weekly_snapshot_period
     leaderboard_heading = "Current"
 
-# Both live and historical views use their own exact preceding NFL week.
-# Backfilled display estimates and daily snapshots cannot supply a frozen baseline.
-displayed_leaderboard = calculate_weekly_movement(
-    displayed_leaderboard, recorded_weekly_history, selected_period_key,
+displayed_leaderboard = movement_with_reconstruction(
+    displayed_leaderboard, recorded_weekly_history, reconstructed_history, selected_period_key,
     initial_data.get("games", pd.DataFrame()),
     historical=selected_snapshot_key is not None,
 )
 
 st.markdown('<div class="live-page">', unsafe_allow_html=True)
+if selected_snapshot_key and displayed_leaderboard["snapshot_kind"].eq("reconstructed").any():
+    st.caption("Reconstructed scores and ranks from data through this week.")
+elif displayed_leaderboard.get("weekly_comparison_reconstructed", pd.Series(dtype=bool)).any():
+    st.caption("Rank changes use the reconstructed previous week.")
 
 render_start = perf_counter()
 

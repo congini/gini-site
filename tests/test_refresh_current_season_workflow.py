@@ -13,6 +13,8 @@ def test_refresh_is_staged_before_six_and_waits_for_target_time():
     assert "Wait until 6:00 AM Eastern" in workflow
     assert "if: github.event_name == 'schedule'" in workflow
     assert "06:00:00" in workflow
+    assert 'if [[ $(TZ=America/New_York date +%u) != 2 ]]; then' in workflow
+    assert workflow.index("exit 0") < workflow.index('sleep "$wait_seconds"')
 
 
 def test_refresh_supports_manual_runs_without_adding_more_schedules():
