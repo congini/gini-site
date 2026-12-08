@@ -20,7 +20,7 @@
     2024,
     2025
   ],
-  "created_at": "2026-11-30T03:22:03.498427+00:00",
+  "created_at": "2026-12-08T16:47:31.544105+00:00",
   "profile_calendar": [
     {
       "season": 2026,
@@ -87,6 +87,12 @@
       "week": 12,
       "available_at": "2026-11-27T17:56:27.581335+00:00",
       "valid_until": "2026-12-03T05:00:00+00:00"
+    },
+    {
+      "season": 2026,
+      "week": 14,
+      "available_at": "2026-12-08T16:47:31.544105+00:00",
+      "valid_until": "2026-12-17T05:00:00+00:00"
     }
   ],
   "serving_season": 2026,
@@ -100,8 +106,8 @@
   "roster_limitations": "No quantified injury/trade adjustment; source reporting coverage varies and missing reports do not mean healthy",
   "sha256": {
     "model.json": "757dc4c994176a5f4ccb7ffb74678527886c2a31bdf6bef300caa4f7e6702398",
-    "profiles.json": "858fe8a54427f6a64002750730fb3405fcff37e644f2f1714ca3cb88ae21d968",
-    "schedule.json": "f9634d3f067ece737b4cc6b29562c3c872096c0af205fb6244a4ec1369502439",
+    "profiles.json": "779ba2a6fe735df55f8728d72857d23a6dda0947b30e1be387f4eba09b15732d",
+    "schedule.json": "5c62c3ceb62f917c2be838cb6e2ac692a39aeac90bbb1353efff2b83e079ece8",
     "feature_definitions.json": "fc84c4b256131747e234d57990891a5280a017de33a9314b74c396512ee5974c"
   },
   "profile_release": "Upcoming week released only after prior games are final and PBP captured; available_at is actual export time",
@@ -114,5 +120,14 @@
     "data/live_sources/last_live_source_refresh_status.json": "afc04d9ba1a462622e4f01eda1f8c15079d9fd3acaa47e7bed1a49e7fd2bff72"
   },
   "source_hashes": {},
-  "publication": "weekly_refresh_v1"
+  "publication": "weekly_refresh_v1",
+  "latest_refresh": {
+    "captured_at": "2026-12-08T16:47:10.285591+00:00",
+    "opening_kickoff_at": "2026-12-10T20:15:00-05:00",
+    "prior_games": 193,
+    "teams": 32,
+    "week": 14,
+    "prior_pbp_sha256": "8c6c4e5282c273cc4e812be2da75c11f0065a0ab6a1b2618e40f68a8bda6c6c7",
+    "schedule_sha256": "5c62c3ceb62f917c2be838cb6e2ac692a39aeac90bbb1353efff2b83e079ece8"
+  }
 }

@@ -1,8 +1,8 @@
 {
   "refresh_pipeline_version": 4,
-  "pipeline_attempt_time": "2026-12-08T11:30:03.470486-05:00",
-  "refresh_time": "2026-12-08T11:30:03.470486-05:00",
-  "last_successful_refresh_time": "2026-12-08T11:30:11.853039-05:00",
+  "pipeline_attempt_time": "2026-12-08T11:47:00.366961-05:00",
+  "refresh_time": "2026-12-08T11:47:00.366961-05:00",
+  "last_successful_refresh_time": "2026-12-08T11:47:09.085203-05:00",
   "ok": true,
   "complete": true,
   "attempted": true,
@@ -64,7 +64,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/weekly_rosters.csv",
       "rows": 31559,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:05.564336-05:00",
+      "modified_time": "2026-12-08T11:47:02.528776-05:00",
       "error": "",
       "attempts": []
     },
@@ -74,7 +74,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/player_season_stats.csv",
       "rows": 13386,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:05.936334-05:00",
+      "modified_time": "2026-12-08T11:47:03.225780-05:00",
       "error": "",
       "attempts": []
     },
@@ -84,7 +84,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/player_prior_season_stats.csv",
       "rows": 2020,
       "season": 2025,
-      "modified_time": "2026-12-08T11:30:06.188332-05:00",
+      "modified_time": "2026-12-08T11:47:03.480782-05:00",
       "error": "",
       "attempts": []
     },
@@ -94,7 +94,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/players.csv",
       "rows": 26512,
       "season": null,
-      "modified_time": "2026-12-08T11:30:06.596329-05:00",
+      "modified_time": "2026-12-08T11:47:03.906784-05:00",
       "error": "",
       "attempts": []
     },
@@ -104,7 +104,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/snap_counts.csv",
       "rows": 18018,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:06.698329-05:00",
+      "modified_time": "2026-12-08T11:47:04.113786-05:00",
       "error": "",
       "attempts": []
     },
@@ -114,7 +114,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/injuries.csv",
       "rows": 4182,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:06.734329-05:00",
+      "modified_time": "2026-12-08T11:47:04.139786-05:00",
       "error": "",
       "attempts": []
     },
@@ -124,7 +124,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/draft_picks.csv",
       "rows": 257,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:06.882328-05:00",
+      "modified_time": "2026-12-08T11:47:04.284787-05:00",
       "error": "",
       "attempts": []
     },
@@ -134,7 +134,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/contracts.csv",
       "rows": 2554,
       "season": null,
-      "modified_time": "2026-12-08T11:30:09.113314-05:00",
+      "modified_time": "2026-12-08T11:47:06.760802-05:00",
       "error": "",
       "attempts": []
     },
@@ -144,7 +144,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/depth_charts.csv",
       "rows": 881788,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:11.221301-05:00",
+      "modified_time": "2026-12-08T11:47:08.915815-05:00",
       "error": "",
       "attempts": []
     },
@@ -154,7 +154,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/schedules.csv",
       "rows": 272,
       "season": 2026,
-      "modified_time": "2026-12-08T11:30:11.690298-05:00",
+      "modified_time": "2026-12-08T11:47:08.948815-05:00",
       "error": "",
       "attempts": []
     },
@@ -164,7 +164,7 @@
       "path": "/home/runner/work/gini-site/gini-site/data/live_sources/teams.csv",
       "rows": 36,
       "season": null,
-      "modified_time": "2026-12-08T11:30:11.851297-05:00",
+      "modified_time": "2026-12-08T11:47:09.083816-05:00",
       "error": "",
       "attempts": []
     }
