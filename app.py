@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
 
 from refresh_current_season import refresh_current_season_if_due
+
+APP_ROOT = Path(__file__).resolve().parent
 
 try:
     from zoneinfo import ZoneInfo
@@ -55,43 +58,43 @@ elif not auto_refresh_status.get("skipped", False):
 
 pages = [
     st.Page(
-        "1_About_Me.py",
+        APP_ROOT / "1_About_Me.py",
         title="About Me",
         icon="🏈",
         default=True,
     ),
     st.Page(
-        "pages/Gini_Dashboard.py",
+        APP_ROOT / "pages/Gini_Dashboard.py",
         title="Gini Dashboard",
         icon="📊",
         url_path="gini-dashboard",
     ),
     st.Page(
-        "pages/Live_Leaderboard.py",
+        APP_ROOT / "pages/Live_Leaderboard.py",
         title="Live Leaderboard",
         icon="📈",
         url_path="live-leaderboard",
     ),
     st.Page(
-        "pages/Super_Square.py",
+        APP_ROOT / "pages/Super_Square.py",
         title="Super Square",
         icon="🏆",
         url_path="super-square",
     ),
     st.Page(
-        "pages/Predictive_Model.py",
+        APP_ROOT / "pages/Predictive_Model.py",
         title="Predictive Model",
         icon="🔮",
         url_path="predictive-model",
     ),
     st.Page(
-        "pages/Model_History.py",
+        APP_ROOT / "pages/Model_History.py",
         title="Model History",
         icon="📚",
         url_path="model-history",
     ),
     st.Page(
-        "pages/Terminology.py",
+        APP_ROOT / "pages/Terminology.py",
         title="Terminology",
         icon="📖",
         url_path="terminology",

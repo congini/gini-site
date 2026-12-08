@@ -27,12 +27,19 @@ def parse_args():
         action="store_true",
         help="Backward-compatible no-op; scheduled freshness gating is now the default.",
     )
+    parser.add_argument(
+        "--h2h-profiles",
+        action="store_true",
+        help="Publish validated Head-to-Head profiles in the offline refresh job.",
+    )
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
-    ok, message, status = refresh_current_season(args.season, force=args.force)
+    ok, message, status = refresh_current_season(
+        args.season, force=args.force, publish_h2h=args.h2h_profiles
+    )
 
     print("=" * 70)
     print("Authoritative current-season refresh")

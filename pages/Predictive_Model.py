@@ -10,18 +10,27 @@ import plotly.graph_objects as go
 import streamlit as st
 
 
-try:
-    from sklearn.base import clone
-    from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
-    from sklearn.impute import SimpleImputer
-    from sklearn.linear_model import ElasticNet, LogisticRegression, Ridge
-    from sklearn.metrics import accuracy_score, confusion_matrix, mean_absolute_error, r2_score, roc_auc_score
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import StandardScaler
+_DIRECT_MATCHUPS = st.query_params.get(
+    "predictor_tool", st.session_state.get("predictor_tool")
+) == "Head-to-Head Matchups"
+if _DIRECT_MATCHUPS:
+    # This route uses saved coefficients. Importing all season-model estimators
+    # here adds cold-start work without contributing to its prediction.
+    from importlib.util import find_spec
+    SKLEARN_AVAILABLE = find_spec("sklearn") is not None
+else:
+    try:
+        from sklearn.base import clone
+        from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
+        from sklearn.impute import SimpleImputer
+        from sklearn.linear_model import ElasticNet, LogisticRegression, Ridge
+        from sklearn.metrics import accuracy_score, confusion_matrix, mean_absolute_error, r2_score, roc_auc_score
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
 
-    SKLEARN_AVAILABLE = True
-except ImportError:
-    SKLEARN_AVAILABLE = False
+        SKLEARN_AVAILABLE = True
+    except ImportError:
+        SKLEARN_AVAILABLE = False
 
 APP_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = APP_DIR / "data"
@@ -2788,6 +2797,25 @@ div[data-testid="stSelectbox"] [data-baseweb="select"] > div {{
 
 
 file_signature = data_file_signature()
+
+# A selected matchup tab can run independently of the expensive season models.
+# Keep the same tab widget in both paths so its state and shareable URL persist.
+if _DIRECT_MATCHUPS:
+    render_top_nav("Predictive Model", PRIMARY, SECONDARY)
+    from matchup_ui import prediction_tabs, render_matchups_from_files
+
+    _, _, tab_matchups = prediction_tabs()
+    if not tab_matchups.open:
+        # On a tab click, Streamlit updates the bound value during widget
+        # registration. Let the next run enter the selected season tool.
+        st.rerun()
+    with tab_matchups:
+        if SKLEARN_AVAILABLE:
+            render_matchups_from_files(DATA_DIR, file_signature, read_live_source_refresh_status())
+        else:
+            st.info("Install scikit-learn to use the head-to-head matchup predictor.")
+    st.stop()
+
 data, load_messages = load_data(file_signature)
 team_season = data["team_season"]
 
@@ -3193,12 +3221,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_regular, tab_playoffs = st.tabs(
-    [
-        "Regular Season Predictor Tool",
-        "Playoffs Predictor Tool",
-    ]
-)
+from matchup_ui import prediction_tabs
+
+tab_regular, tab_playoffs, tab_matchups = prediction_tabs()
 
 
 with tab_regular:
@@ -3723,5 +3748,15 @@ with tab_playoffs:
             else:
                 st.info(playoff_model_bundle.get("message", "The playoff model could not be trained from the available files."))
 
+
+if tab_matchups.open:
+    with tab_matchups:
+        if SKLEARN_AVAILABLE:
+            from matchup_ui import render_matchup_tab
+
+            render_matchup_tab(DATA_DIR, file_signature, future_data, recorded_refresh_status, team_name_lookup,
+                               default_engine="Experimental fast")
+        else:
+            st.info("Install scikit-learn to use the head-to-head matchup predictor.")
 
 st.markdown("</div>", unsafe_allow_html=True)

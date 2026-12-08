@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: refresh-current-nfl-season
+  group: refresh-current-nfl-season-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Refresh and validate current season
         run: |
-          python update_live_sources.py --force
+          python update_live_sources.py --force --h2h-profiles
           python refresh_current_season.py --validate-only
           # Freeze only after all of the week's results have been processed.
           python snapshot_live_leaderboard.py
@@ -64,15 +64,21 @@ jobs:
       - name: Commit validated generated data
         shell: bash
         run: |
+          branch_ref=$(git symbolic-ref HEAD)
+          if [[ "$GITHUB_REF" != refs/heads/* || "$branch_ref" != "$GITHUB_REF" ]]; then
+            echo "Refusing to publish outside the triggering branch."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/team_game_estat.csv data/team_season_estat.csv data/games_2005_onward.csv
           git add data/live_leaderboard_weekly_history.csv
           git add data/live_leaderboard_refresh_baseline.csv
           git add data/live_sources/*.csv data/live_sources/last_live_source_refresh.txt data/live_sources/last_live_source_refresh_status.json
+          git add data/h2h_serving/manifest.json data/h2h_serving/profiles.json data/h2h_serving/schedule.json
           if git diff --cached --quiet; then
             echo "No validated data changes to commit."
           else
             git commit -m "Scheduled current-season NFL refresh"
-            git push
+            git push origin "HEAD:$GITHUB_REF"
           fi
