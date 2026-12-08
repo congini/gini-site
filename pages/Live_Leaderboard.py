@@ -4121,10 +4121,6 @@ displayed_leaderboard = movement_with_reconstruction(
 )
 
 st.markdown('<div class="live-page">', unsafe_allow_html=True)
-if selected_snapshot_key and displayed_leaderboard["snapshot_kind"].eq("reconstructed").any():
-    st.caption("Reconstructed scores and ranks from data through this week.")
-elif displayed_leaderboard.get("weekly_comparison_reconstructed", pd.Series(dtype=bool)).any():
-    st.caption("Rank changes use the reconstructed previous week.")
 
 render_start = perf_counter()
 
