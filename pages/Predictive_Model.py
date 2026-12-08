@@ -2802,7 +2802,7 @@ file_signature = data_file_signature()
 # Keep the same tab widget in both paths so its state and shareable URL persist.
 if _DIRECT_MATCHUPS:
     render_top_nav("Predictive Model", PRIMARY, SECONDARY)
-    from matchup_ui import prediction_tabs, render_matchups_from_files
+    from matchup_ui import prediction_tabs
 
     _, _, tab_matchups = prediction_tabs()
     if not tab_matchups.open:
@@ -2811,7 +2811,9 @@ if _DIRECT_MATCHUPS:
         st.rerun()
     with tab_matchups:
         if SKLEARN_AVAILABLE:
-            render_matchups_from_files(DATA_DIR, file_signature, read_live_source_refresh_status())
+            from fast_weekly_matchup_ui import render_weekly_matchups
+
+            render_weekly_matchups(DATA_DIR, file_signature)
         else:
             st.info("Install scikit-learn to use the head-to-head matchup predictor.")
     st.stop()
@@ -3752,10 +3754,9 @@ with tab_playoffs:
 if tab_matchups.open:
     with tab_matchups:
         if SKLEARN_AVAILABLE:
-            from matchup_ui import render_matchup_tab
+            from fast_weekly_matchup_ui import render_weekly_matchups
 
-            render_matchup_tab(DATA_DIR, file_signature, future_data, recorded_refresh_status, team_name_lookup,
-                               default_engine="Experimental fast")
+            render_weekly_matchups(DATA_DIR, file_signature)
         else:
             st.info("Install scikit-learn to use the head-to-head matchup predictor.")
 

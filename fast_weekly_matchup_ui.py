@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 from fast_matchup_serving import load_bundle, load_published_profiles, predict_matchup, utc, verify_freshness
-from matchup_cards import scoreboard
+from matchup_cards import STYLES, scoreboard
 
 
 @st.cache_data(ttl=120, max_entries=4, show_spinner=False)
@@ -17,6 +17,14 @@ def synced_profiles(ref, release_timestamp, _local):
         return load_published_profiles(ref, _local)
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def render_weekly_matchups(data_dir, signature):
+    from matchup_ui import MODEL_VERSION
+
+    st.markdown(STYLES, unsafe_allow_html=True)
+    with st.container(key='matchup-panel'):
+        render_fast_matchups(data_dir, (MODEL_VERSION, signature))
 
 
 def show_result(result, assets, meta, featured=True):
