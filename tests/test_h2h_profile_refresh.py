@@ -2,11 +2,12 @@
 import hashlib
 import json
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
 
+import fast_matchup_serving as serving
 from fast_matchup_serving import PUBLISHED_BUNDLE, load_bundle
 from h2h_profile_refresh import publish_profiles
 
@@ -45,6 +46,45 @@ def test_incomplete_prefix_leaves_last_release_untouched(release):
 def test_other_season_requires_a_new_approved_anchor(release):
     result = publish_profiles(None, None, 2027, bundle=release)
     assert result["status"] == "unsupported season"
+
+
+def test_new_snapshot_reuses_packaged_model_and_validates_downloads(release, monkeypatch):
+    actual = load_bundle(release)
+    manifest, model, profiles, schedule, _ = actual
+    week = max(row["week"] for row in manifest["profile_calendar"])
+    old_manifest = dict(
+        manifest,
+        created_at=(serving.utc(manifest["created_at"]) - timedelta(days=1)).isoformat(),
+        profile_calendar=[row for row in manifest["profile_calendar"] if row["week"] != week],
+    )
+    old_profiles = {key: row for key, row in profiles.items() if row["week"] != week}
+    installed = (old_manifest, model, old_profiles, schedule, 0.)
+    requested = []
+
+    def download(ref, name):
+        requested.append((ref, name))
+        return (release / name).read_bytes()
+
+    monkeypatch.setattr(serving, "_published_bytes", download)
+    updated = serving.load_published_profiles("codex/gini-predictor-preview", installed)
+    assert updated[:4] == actual[:4]
+    assert updated[1] is model
+    assert [name for _, name in requested] == ["manifest.json", "profiles.json", "schedule.json"]
+    requested.clear()
+    assert serving.load_published_profiles("main", updated) is updated
+    assert requested == [("main", "manifest.json")]
+    (release / "profiles.json").write_text('{}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Published snapshot checksum mismatch"):
+        serving.load_published_profiles("codex/gini-predictor-preview", installed)
+
+
+def test_sync_does_not_replace_model_with_incompatible_snapshot(release, monkeypatch):
+    local = load_bundle(release)
+    manifest = dict(local[0], created_at=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat())
+    manifest["sha256"] = dict(manifest["sha256"], **{"model.json": "different"})
+    monkeypatch.setattr(serving, "_published_bytes", lambda ref, name: json.dumps(manifest).encode())
+    with pytest.raises(ValueError, match="does not match this serving model"):
+        serving.load_published_profiles("main", local)
 
 
 def test_unassigned_future_kickoff_does_not_block_current_week(release):

@@ -1,7 +1,4 @@
-"""Prediction-only local serving of the selected Ridge/logistic approach.
-
-No estimator imports, fitting, data engineering, downloads or backtests.
-"""
+"""Ridge/logistic inference and checksum-verified serving profile delivery."""
 from pathlib import Path
 from functools import lru_cache
 from datetime import datetime,timezone
@@ -9,12 +6,15 @@ import hashlib
 import json
 import os
 import time
+from urllib.request import urlopen
 import numpy as np
 from analysis.fast_h2h.serve import METRICS, TEAMS, canonical_team,utc,feature_vectors,ridge_locations
 
 ROOT=Path(__file__).resolve().parent
 PUBLISHED_BUNDLE = ROOT / 'data/h2h_serving'
 DEFAULT_BUNDLE = Path(os.environ.get('GINI_H2H_LOCAL_BUNDLE', str(PUBLISHED_BUNDLE)))
+PUBLISHED_REFS = {'main', 'codex/gini-predictor-preview'}
+PUBLISHED_FILES = {'manifest.json': 64_000, 'profiles.json': 2_000_000, 'schedule.json': 256_000}
 
 
 def signature(path):
@@ -36,6 +36,11 @@ def _load(path,sigs):
         if _file_hash(signature(p/name))!=sha:raise ValueError(f'Serving bundle checksum mismatch: {name}')
     model=json.loads((p/'model.json').read_text());profiles=json.loads((p/'profiles.json').read_text())
     schedule=json.loads((p/'schedule.json').read_text())
+    _validate_profiles(manifest, profiles)
+    return manifest,model,profiles,schedule,(time.perf_counter()-start)*1000
+
+
+def _validate_profiles(manifest, profiles):
     if manifest.get('publication') == 'weekly_refresh_v1':
         for interval in manifest['profile_calendar']:
             season, week = interval['season'], interval['week']
@@ -50,12 +55,56 @@ def _load(path,sigs):
                 if utc(profile['source_max_available_at']) > utc(available) or not np.isfinite(
                     [profile.get(metric, np.nan) for metric in METRICS]).all():
                     raise ValueError(f'Invalid published Week {week} profile')
-    return manifest,model,profiles,schedule,(time.perf_counter()-start)*1000
 
 
 def load_bundle(bundle=DEFAULT_BUNDLE):
     p=Path(bundle).resolve()
     return _load(str(p),tuple(signature(p/n) for n in ['manifest.json','model.json','profiles.json','schedule.json','feature_definitions.json']))
+
+
+def _published_bytes(ref, name):
+    url = f'https://raw.githubusercontent.com/congini/gini-site/refs/heads/{ref}/data/h2h_serving/{name}'
+    limit = PUBLISHED_FILES[name]
+    with urlopen(url, timeout=1.5) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f'Published {name} exceeds its expected size.')
+    return data
+
+
+def load_published_profiles(ref, local):
+    """Read a newer GitHub snapshot and reuse the already verified local model."""
+    if ref not in PUBLISHED_REFS:
+        raise ValueError('Unsupported Head-to-Head release branch.')
+    local_manifest, model, _, _, _ = local
+    start = time.perf_counter()
+    manifest = json.loads(_published_bytes(ref, 'manifest.json'))
+    created_at = utc(manifest['created_at'])
+    if created_at <= utc(local_manifest['created_at']):
+        return local
+    if (
+        created_at > datetime.now(timezone.utc)
+        or manifest['publication'] != 'weekly_refresh_v1'
+        or manifest['source_hashes']
+        or any(manifest[key] != local_manifest[key] for key in (
+            'version', 'training_max_season', 'trained_through_available_at', 'serving_season'
+        ))
+        or any(manifest['sha256'][name] != local_manifest['sha256'][name] for name in (
+            'model.json', 'feature_definitions.json'
+        ))
+    ):
+        raise ValueError('The published snapshot does not match this serving model.')
+    payloads = {}
+    for name in ('profiles.json', 'schedule.json'):
+        raw = _published_bytes(ref, name)
+        if hashlib.sha256(raw).hexdigest() != manifest['sha256'][name]:
+            raise ValueError(f'Published snapshot checksum mismatch for {name}.')
+        payloads[name] = json.loads(raw)
+    profiles, schedule = payloads['profiles.json'], payloads['schedule.json']
+    if not isinstance(profiles, dict) or not isinstance(schedule, list):
+        raise ValueError('The published profile files have an invalid format.')
+    _validate_profiles(manifest, profiles)
+    return manifest, model, profiles, schedule, (time.perf_counter() - start) * 1000
 
 
 def verify_freshness(manifest,root=ROOT):
@@ -66,9 +115,9 @@ def verify_freshness(manifest,root=ROOT):
 
 
 def predict_matchup(team_a,team_b,*,home_team,week,season=2026,as_of=None,kickoff=None,
-                    replay=False,bundle=DEFAULT_BUNDLE,manual_a=0.,manual_b=0.):
+                    replay=False,bundle=DEFAULT_BUNDLE,manual_a=0.,manual_b=0.,prepared_bundle=None):
     start=time.perf_counter()
-    manifest,model,profiles,_,loading=load_bundle(bundle)
+    manifest,model,profiles,_,loading=load_bundle(bundle) if prepared_bundle is None else prepared_bundle
     verify_freshness(manifest)
     now=datetime.now(timezone.utc);as_of=utc(as_of) if as_of else now
     if as_of>now:raise ValueError('Prediction cutoff cannot be in the future')

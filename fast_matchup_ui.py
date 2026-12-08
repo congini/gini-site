@@ -2,13 +2,22 @@
 from datetime import datetime,timezone
 from html import escape
 import json
+import os
 import time
 from zoneinfo import ZoneInfo
 import streamlit as st
-from fast_matchup_serving import load_bundle,predict_matchup,verify_freshness,utc
+from fast_matchup_serving import load_bundle,load_published_profiles,predict_matchup,verify_freshness,utc
 from matchup_cards import scoreboard,section_navigation_styles
 
 VENUES = ["Away team's stadium", "Home team's stadium", "Neutral site"]
+
+
+@st.cache_data(ttl=120, max_entries=4, show_spinner=False)
+def synced_profiles(ref, release_timestamp, _local):
+    try:
+        return load_published_profiles(ref, _local)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def scheduled_venue(schedule, week, selected, opponent, fallback):
@@ -84,7 +93,15 @@ def render_fast_matchups(data_dir,signature):
     st.markdown(section_navigation_styles('fast_matchup_mode'),unsafe_allow_html=True)
     st.markdown('<div class="m-intro">Weekly predictions and custom matchups.</div>',unsafe_allow_html=True)
     try:
-        manifest,_,profiles,schedule,_=load_bundle();verify_freshness(manifest)
+        local = load_bundle()
+        ref = os.getenv('GINI_H2H_PUBLISHED_REF')
+        serving = synced_profiles(ref, local[0]['created_at'], local) if ref else None
+        if serving is not None:
+            st.session_state['fast_last_published_bundle'] = serving
+        available = [local, st.session_state.get('fast_last_published_bundle', local)]
+        serving = max(available, key=lambda candidate: utc(candidate[0]['created_at']))
+        manifest,_,profiles,schedule,_ = serving
+        verify_freshness(manifest)
     except (ValueError,OSError,KeyError) as exc:
         st.warning(str(exc));st.info('Predictions will resume after the saved team data is updated.');return
     assets=visual_assets(str(data_dir),signature);now=datetime.now(timezone.utc)
@@ -128,7 +145,7 @@ def render_fast_matchups(data_dir,signature):
                     try:
                         # Preserve exactly the existing pregame replay inputs.
                         r=predict_matchup(game['away_team'],game['home_team'],home_team=None if str(game.get('location')).lower()=='neutral' else game['home_team'],
-                            week=week,as_of=calendar['available_at'],replay=True)
+                            week=week,as_of=calendar['available_at'],replay=True,prepared_bundle=serving)
                         rows.append(r)
                     except ValueError as exc:st.warning(str(exc))
                 st.session_state['fast_slate']=((week,manifest['created_at']),rows)
@@ -182,7 +199,7 @@ def render_fast_matchups(data_dir,signature):
         identity=(week,away,home,actual_home,ma,mh,manifest['created_at'])
         if st.button('Predict',type='primary',key='fast_predict',width='stretch'):
             try:
-                result=predict_matchup(away,home,home_team=actual_home,week=week,as_of=as_of,replay=replay,manual_a=ma,manual_b=mh)
+                result=predict_matchup(away,home,home_team=actual_home,week=week,as_of=as_of,replay=replay,manual_a=ma,manual_b=mh,prepared_bundle=serving)
                 st.session_state['fast_prediction_count']=st.session_state.get('fast_prediction_count',0)+1
                 result['request_id']=st.session_state['fast_prediction_count']
                 st.session_state['fast_custom_result']=(identity,result)
