@@ -1,13 +1,14 @@
-"""Serve Head-to-Head predictions for scheduled NFL games."""
+"""Serve scheduled predictions and weekly results for Head-to-Head."""
 from datetime import datetime, timezone
 from html import escape
 import os
+from pathlib import Path
 import time
-from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from fast_matchup_serving import load_bundle, load_published_profiles, predict_matchup, utc, verify_freshness
+from fast_matchup_serving import load_bundle, load_published_profiles, signature as file_signature, utc, verify_freshness
+from h2h_weekly_replay import REPLAY_FILE, final_score, grade_prediction, load_replays, predict_week, read_final_rows
 from matchup_cards import STYLES, scoreboard
 
 
@@ -27,7 +28,17 @@ def render_weekly_matchups(data_dir, signature):
         render_fast_matchups(data_dir, (MODEL_VERSION, signature))
 
 
-def show_result(result, assets, meta, featured=True):
+@st.cache_data(max_entries=4, show_spinner=False)
+def saved_final_rows(file, season):
+    return read_final_rows(file[0], season)
+
+
+@st.cache_data(max_entries=4, show_spinner=False)
+def saved_replays(file):
+    return load_replays(file[0])
+
+
+def show_result(result, assets, meta, score=None, featured=True):
     away, home = result['team_a'], result['team_b']
     prediction = {
         'home_points': result['expected_scores'][home],
@@ -39,7 +50,13 @@ def show_result(result, assets, meta, featured=True):
     }
     if result['home_team'] is None:
         meta += ' · Neutral site'
-    st.markdown(scoreboard(home, away, prediction, assets, meta, featured=featured), unsafe_allow_html=True)
+    actual = ''
+    if score is not None:
+        pick, correct = grade_prediction(result, score)
+        verdict = f"Pick: {pick} · {'Correct' if correct else 'Incorrect'}" if pick else 'No pick'
+        actual = f'Final: {away} {score[0]} – {home} {score[1]} · {verdict}'
+    st.markdown(scoreboard(home, away, prediction, assets, meta, featured=featured, actual=actual),
+                unsafe_allow_html=True)
     if featured:
         st.markdown(f'''<div class="m-fast-summary" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center;margin:8px 0 14px;color:#334155;font-size:13px">
 <div>Spread<br><strong>{escape(away)} {result['spread_team_a']:+.2f}</strong></div>
@@ -69,62 +86,93 @@ def render_fast_matchups(data_dir, signature):
         return
 
     now = datetime.now(timezone.utc)
-    calendar = {row['week']: row for row in manifest['profile_calendar']}
-    latest_week = max(calendar)
+    season = manifest['serving_season']
+    calendar = {row['week']: row for row in manifest['profile_calendar'] if utc(row['available_at']) <= now}
+    if not calendar:
+        st.info('Pregame profiles are not available yet.')
+        return
     current_week = max((week for week, row in calendar.items()
-                        if utc(row['available_at']) <= now < utc(row['valid_until'])), default=None)
-    if st.session_state.get('fast_profile_release') != manifest['created_at']:
-        st.session_state['fast_week_2026'] = current_week or min(latest_week + 1, 18)
-        st.session_state['fast_profile_release'] = manifest['created_at']
+                        if now < utc(row['valid_until'])), default=None)
+    replay_path = file_signature(REPLAY_FILE) if REPLAY_FILE.exists() else None
+    try:
+        archive = saved_replays(replay_path) if replay_path else {}
+    except (ValueError, OSError):
+        archive = {}
+    try:
+        final_rows = saved_final_rows(file_signature(Path(data_dir) / 'games_2005_onward.csv'), season)
+    except (KeyError, OSError):
+        final_rows = {}
+        st.warning('Final scores are temporarily unavailable.')
+
+    games_by_week = {}
+    finals_by_week = {}
+    for game in schedule:
+        week = game['week']
+        games_by_week.setdefault(week, []).append(game)
+        score = final_score(game, final_rows.get(game['game_id']), now)
+        if score is not None:
+            finals_by_week.setdefault(week, {})[game['game_id']] = score
+
+    latest_week = max(max(calendar), max(finals_by_week, default=0))
+    week_options = list(range(1, latest_week + 1))
+    slate_key = (manifest['created_at'], replay_path)
+    if st.session_state.get('fast_profile_release') != slate_key:
+        st.session_state['fast_week_2026'] = current_week or latest_week
+        st.session_state['fast_profile_release'] = slate_key
+        st.session_state['fast_weekly_replays'] = {}
 
     week_col, game_col = st.columns([1, 2], vertical_alignment='bottom')
-    week = week_col.selectbox('Prediction week', list(range(1, 19)), format_func=lambda w: f'Week {w}',
+    week = week_col.selectbox('Prediction week', week_options, format_func=lambda w: f'Week {w}',
                               key='fast_week_2026')
-    if week not in calendar:
-        st.warning(f'Predictions for Week {week} are not available yet. The latest available profiles are for Week {latest_week}.')
-        return
-
-    games = [game for game in schedule if game['week'] == week]
+    games = games_by_week.get(week, [])
     if not games:
         st.info(f'No scheduled games are available for Week {week}.')
         return
     labels = {game['game_id']: f"{game['away_team']} @ {game['home_team']}" for game in games}
     selected = game_col.selectbox('Game', list(labels), format_func=labels.get, key=f'fast_game_{week}')
 
-    available_at = calendar[week]['available_at']
-    if current_week is None:
-        st.warning('Current pregame profiles are unavailable. Saved weeks can be viewed as historical replays.')
-    if week != current_week:
-        cutoff = utc(available_at).astimezone(ZoneInfo('America/New_York'))
-        st.info(f"Historical pregame replay using information saved {cutoff.strftime('%b %d, %Y at %I:%M %p')} Eastern.")
-    st.caption(f'2026 NFL season · Week {week}')
-
-    slate_key = (week, manifest['created_at'])
-    if st.session_state.get('fast_weekly_slate', (None,))[0] != slate_key:
-        predictions = {}
-        errors = []
-        for game in games:
-            game_id = game['game_id']
-            venue = None if str(game.get('location')).lower() == 'neutral' else game['home_team']
+    slates = st.session_state['fast_weekly_replays']
+    for number in sorted({week, *finals_by_week}):
+        if number not in slates:
             try:
-                predictions[game_id] = predict_matchup(
-                    game['away_team'], game['home_team'], home_team=venue, week=week,
-                    as_of=available_at, replay=True, prepared_bundle=serving,
-                )
-            except ValueError as exc:
-                errors.append(f'{labels[game_id]}: {exc}')
-        st.session_state['fast_weekly_slate'] = (slate_key, predictions, errors)
+                slates[number] = predict_week(serving, number, games_by_week[number], archive, now)
+            except (ValueError, KeyError, TypeError) as exc:
+                if number == week:
+                    st.warning(str(exc))
 
-    _, predictions, errors = st.session_state['fast_weekly_slate']
+    predictions, errors = slates.get(week, ({}, []))
     for error in errors:
         st.warning(error)
+
+    summaries = []
+    for number, finals in sorted(finals_by_week.items()):
+        projected, _ = slates.get(number, ({}, []))
+        grades = [grade_prediction(projected[game_id], score)[1] for game_id, score in finals.items()
+                  if game_id in projected]
+        graded = [grade for grade in grades if grade is not None]
+        correct = sum(graded)
+        accuracy = f'{correct / len(graded):.1%}' if graded else '—'
+        summaries.append({'Week': number, 'Correct': correct, 'Picks graded': len(graded),
+                          'Final games': len(finals), 'Accuracy': accuracy})
+        if number == week and graded:
+            st.markdown(f'**Week {week} accuracy · {correct} of {len(graded)} correct ({accuracy})**')
+
+    if summaries:
+        with st.expander('Accuracy by week'):
+            st.dataframe(summaries, hide_index=True, width='stretch')
+            st.caption('The current model is replayed with pregame inputs. Accuracy counts graded picks once games are final.')
+
     assets = visual_assets(str(data_dir), signature)
     meta = f'Week {week} matchup'
+    finals = finals_by_week.get(week, {})
     if selected in predictions:
-        show_result(predictions[selected], assets, meta)
-    others = [result for game_id, result in predictions.items() if game_id != selected]
+        show_result(predictions[selected], assets, meta, finals.get(selected))
+    elif selected in finals:
+        away_score, home_score = finals[selected]
+        st.write(f'Final: {labels[selected]} · {away_score}–{home_score} · Pick unavailable')
+    others = [(game_id, result) for game_id, result in predictions.items() if game_id != selected]
     for offset in range(0, len(others), 2):
-        for col, result in zip(st.columns(2), others[offset:offset + 2]):
+        for col, (game_id, result) in zip(st.columns(2), others[offset:offset + 2]):
             with col:
-                show_result(result, assets, meta, featured=False)
+                show_result(result, assets, meta, finals.get(game_id), featured=False)
     st.session_state['fast_page_server_ms'] = (time.perf_counter() - started) * 1000
