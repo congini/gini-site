@@ -3,7 +3,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-import h2h_replay_ui
+import h2h_results_ui
 from fast_matchup_serving import load_bundle, predict_matchup, utc
 from h2h_weekly_replay import final_score, grade_prediction, kickoff_at, load_replays, predict_week, REPLAY_FILE
 
@@ -20,7 +20,7 @@ def test_head_to_head_opens_with_scheduled_games_only(monkeypatch):
         def now(cls, tz=None):
             return (utc(current['available_at']) + timedelta(minutes=1)).astimezone(tz)
 
-    monkeypatch.setattr(h2h_replay_ui, 'datetime', FrozenClock)
+    monkeypatch.setattr(h2h_results_ui, 'datetime', FrozenClock)
     page = Path(__file__).resolve().parents[1] / 'pages' / 'Predictive_Model.py'
     app = AppTest.from_file(str(page), default_timeout=30)
     app.query_params['predictor_tool'] = 'Head-to-Head Matchups'
@@ -48,17 +48,44 @@ def test_head_to_head_opens_with_scheduled_games_only(monkeypatch):
     assert not app.exception
     assert any(f'm-match m-featured" data-home="{home}" data-away="{away}"' in value for value in markup)
     assert sum(value.startswith('<section class="m-match ') for value in markup) == len(week_games)
-    assert not any('Final:' in value for value in markup)
-    assert list(app.dataframe[0].value['Week']) == list(range(1, week))
-    assert (app.dataframe[0].value['Picks graded'] == app.dataframe[0].value['Final games']).all()
+    assert not any('class="m-history-scores"' in value for value in markup)
+    assert any(f'Week {week} accuracy' in value and 'Awaiting final scores' in value for value in markup)
+    assert markup[-1].startswith('<section class="m-week-history"')
+    assert all(f'>W{number}</span>' in markup[-1] for number in range(1, week))
+    assert f'>W{week}</span>' not in markup[-1]
+    assert not app.dataframe
 
     for earlier in (1, 11, 12, 13):
         app.selectbox(key='fast_week_2026').set_value(earlier).run()
         assert not app.exception
         assert not any('Historical pregame replay' in item.value for item in app.info)
         markup = [item.value for item in app.markdown]
-        assert any(f'Week {earlier} accuracy' in value for value in markup)
-        assert sum('Final:' in value for value in markup) == sum(game['week'] == earlier for game in schedule)
+        summary, = [value for value in markup if value.startswith('<section class="m-week-accuracy"')]
+        assert f'Week {earlier} accuracy' in summary
+        games_count = sum(game['week'] == earlier for game in schedule)
+        assert f'of {games_count} replay picks correct' in summary
+        comparisons = [value for value in markup if 'class="m-history-scores"' in value]
+        assert len(comparisons) == games_count
+        assert all('role="group" aria-label="Projected"' in value
+                   and 'role="group" aria-label="Final score"' in value for value in comparisons)
+        assert all('class="m-pick m-pick-' in value for value in comparisons)
+        assert markup.index(summary) < markup.index(comparisons[0])
+        assert markup[-1].startswith('<section class="m-week-history"')
+        assert f'aria-current="true" title="Week {earlier}:' in markup[-1]
+        assert f'Overall accuracy through Week {earlier}</span>' in markup[-1]
+        assert f'>W{earlier + 1}</span>' not in markup[-1]
+        assert not app.dataframe
+
+    app.selectbox(key='fast_week_2026').set_value(12).run()
+    markup = [item.value for item in app.markdown]
+    assert any('9 of 16 replay picks correct' in value and '56.2%' in value for value in markup)
+
+    app.selectbox(key='fast_week_2026').set_value(8).run()
+    history = app.markdown[-1].value
+    assert history.count('<li') == 8
+    assert 'Overall accuracy through Week 8</span>' in history
+    assert '<strong>57.0%</strong><span>69 of 121 picks correct</span>' in history
+    assert '>W9</span>' not in history
 
 
 def test_archival_replays_use_only_earlier_weeks_and_reject_after_kickoff_snapshot():
