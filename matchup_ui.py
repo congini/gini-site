@@ -155,7 +155,7 @@ def render_matchup_tab(data_dir, signature, future_data, refresh_status, team_na
     st.markdown(STYLES, unsafe_allow_html=True)
     with st.container(key="matchup-panel"):
         if default_engine == "Experimental fast":
-            from fast_weekly_matchup_ui import render_fast_matchups
+            from h2h_replay_ui import render_fast_matchups
             render_fast_matchups(data_dir, signature)
         else:
             if future_data is None:

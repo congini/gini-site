@@ -1,4 +1,4 @@
-"""Serve scheduled predictions and weekly results for Head-to-Head."""
+"""Render the Head-to-Head schedule, final scores and weekly accuracy."""
 from datetime import datetime, timezone
 from html import escape
 import os

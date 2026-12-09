@@ -2811,7 +2811,7 @@ if _DIRECT_MATCHUPS:
         st.rerun()
     with tab_matchups:
         if SKLEARN_AVAILABLE:
-            from fast_weekly_matchup_ui import render_weekly_matchups
+            from h2h_replay_ui import render_weekly_matchups
 
             render_weekly_matchups(DATA_DIR, file_signature)
         else:
@@ -3754,7 +3754,7 @@ with tab_playoffs:
 if tab_matchups.open:
     with tab_matchups:
         if SKLEARN_AVAILABLE:
-            from fast_weekly_matchup_ui import render_weekly_matchups
+            from h2h_replay_ui import render_weekly_matchups
 
             render_weekly_matchups(DATA_DIR, file_signature)
         else:

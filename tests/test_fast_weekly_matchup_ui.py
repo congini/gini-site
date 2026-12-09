@@ -3,7 +3,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-import fast_weekly_matchup_ui
+import h2h_replay_ui
 from fast_matchup_serving import load_bundle, predict_matchup, utc
 from h2h_weekly_replay import final_score, grade_prediction, kickoff_at, load_replays, predict_week, REPLAY_FILE
 
@@ -20,7 +20,7 @@ def test_head_to_head_opens_with_scheduled_games_only(monkeypatch):
         def now(cls, tz=None):
             return (utc(current['available_at']) + timedelta(minutes=1)).astimezone(tz)
 
-    monkeypatch.setattr(fast_weekly_matchup_ui, 'datetime', FrozenClock)
+    monkeypatch.setattr(h2h_replay_ui, 'datetime', FrozenClock)
     page = Path(__file__).resolve().parents[1] / 'pages' / 'Predictive_Model.py'
     app = AppTest.from_file(str(page), default_timeout=30)
     app.query_params['predictor_tool'] = 'Head-to-Head Matchups'
